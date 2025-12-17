@@ -1,0 +1,33 @@
+import os
+import csv
+import speech_recognition as sr
+import language_tool_python
+
+r = sr.Recognizer()
+tool = language_tool_python.LanguageTool('en-US')
+
+audio_folder = "audio_data"  # folder with .wav files
+results = []
+
+for file in os.listdir(audio_folder):
+    if file.endswith(".wav"):
+        file_path = os.path.join(audio_folder, file)
+        with sr.AudioFile(file_path) as source:
+            audio = r.record(source)
+        try:
+            text = r.recognize_google(audio)
+            matches = tool.check(text)
+            matches = [m for m in matches if "capitalization" not in m.rule_id]
+            errors = len(matches)
+            score = max(0, 10 - errors)
+            results.append([file, text, errors, score])
+        except:
+            results.append([file, "", "Error", "Error"])
+
+# Write CSV safely, handling commas in text
+with open("grammar_scores.csv", "w", newline="", encoding="utf-8") as f:
+    writer = csv.writer(f, quoting=csv.QUOTE_ALL)  # QUOTE_ALL ensures text with commas is safe
+    writer.writerow(["File", "Text", "Grammar_Errors", "Grammar_Score"])
+    writer.writerows(results)
+
+print("Results saved safely to grammar_scores.csv")
